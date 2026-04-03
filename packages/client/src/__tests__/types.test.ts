@@ -44,14 +44,21 @@ describe('types/constants', () => {
     it('open comes before in-progress', () => {
       expect(STATUS_ORDER['open']).toBeLessThan(STATUS_ORDER['in-progress']!)
     })
-    it('done comes before closed', () => {
-      expect(STATUS_ORDER['done']).toBeLessThan(STATUS_ORDER['closed']!)
+    it('in-progress comes before done', () => {
+      expect(STATUS_ORDER['in-progress']).toBeLessThan(STATUS_ORDER['done']!)
+    })
+    it('done and closed share the same column order (both map to Done column)', () => {
+      expect(STATUS_ORDER['done']).toBe(STATUS_ORDER['closed'])
+    })
+    it('done comes before deferred', () => {
+      expect(STATUS_ORDER['done']).toBeLessThan(STATUS_ORDER['deferred']!)
     })
   })
 
   describe('STATUS_COLORS', () => {
-    it('provides color classes for standard statuses', () => {
-      const statuses = ['open', 'in-progress', 'review', 'done', 'closed']
+    it('provides color classes for active statuses', () => {
+      // 'review' is no longer a canonical column — removed in kanban UX update
+      const statuses = ['open', 'in-progress', 'done', 'closed']
       for (const status of statuses) {
         expect(STATUS_COLORS[status]).toBeDefined()
         expect(STATUS_COLORS[status]).toContain('bg-')

@@ -79,18 +79,30 @@ export const PRIORITY_BORDER_COLORS: Record<Priority, string> = {
   3: 'border-l-gray-500',
 }
 
+// Canonical column order: open > in_progress > done > deferred
+// 'done' and 'closed' both map to the Done column (DONE_COLUMN_ID)
+export const DONE_COLUMN_ID = 'done'
+export const DONE_STATUSES = new Set(['done', 'closed'])
+
+// STATUS_ORDER drives left-to-right column ordering.
+// 'closed' maps to same order position as 'done' — both appear in the Done column.
 export const STATUS_ORDER: Record<string, number> = {
   'open': 0,
   'in-progress': 1,
-  'review': 2,
-  'done': 3,
-  'closed': 4,
+  'in_progress': 1,
+  'done': 2,
+  'closed': 2,
+  'deferred': 3,
 }
+
+// Canonical column set — what columns are rendered (not raw statuses)
+export const CANONICAL_COLUMNS = ['open', 'in-progress', 'done', 'deferred']
 
 export const STATUS_COLORS: Record<string, string> = {
   'open': 'bg-blue-900/40 border-blue-700',
   'in-progress': 'bg-yellow-900/30 border-yellow-700',
-  'review': 'bg-purple-900/30 border-purple-700',
+  'in_progress': 'bg-yellow-900/30 border-yellow-700',
   'done': 'bg-green-900/30 border-green-700',
   'closed': 'bg-gray-800/50 border-gray-600',
+  'deferred': 'bg-gray-800/50 border-gray-700',
 }

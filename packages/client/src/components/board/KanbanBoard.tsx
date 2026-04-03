@@ -14,7 +14,7 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable'
 import { KanbanColumn } from './KanbanColumn.js'
 import { IssueCard } from './IssueCard.js'
 import type { Issue } from '../../types/index.js'
-import { STATUS_ORDER } from '../../types/index.js'
+import { DONE_COLUMN_ID, DONE_STATUSES, CANONICAL_COLUMNS } from '../../types/index.js'
 
 interface KanbanBoardProps {
   issues: Issue[]
@@ -23,6 +23,21 @@ interface KanbanBoardProps {
   onSelectIssue: (id: string) => void
   onMoveIssue: (id: string, newStatus: string) => void
   loading: boolean
+  doneFilter: DoneFilter
+  onDoneFilterChange: (filter: DoneFilter) => void
+}
+
+export type DoneFilter = '24h' | '7d' | 'all'
+
+/** Returns true if the issue should be visible given the doneFilter */
+function isDoneVisible(issue: Issue, filter: DoneFilter): boolean {
+  if (!DONE_STATUSES.has(issue.status)) return true
+  if (filter === 'all') return true
+  const updatedAt = new Date(issue.updated_at).getTime()
+  const now = Date.now()
+  if (filter === '24h') return now - updatedAt <= 24 * 60 * 60 * 1000
+  if (filter === '7d') return now - updatedAt <= 7 * 24 * 60 * 60 * 1000
+  return true
 }
 
 export function KanbanBoard({
@@ -32,6 +47,8 @@ export function KanbanBoard({
   onSelectIssue,
   onMoveIssue,
   loading,
+  doneFilter,
+  onDoneFilterChange,
 }: KanbanBoardProps) {
   const [draggedId, setDraggedId] = React.useState<string | null>(null)
 
@@ -40,33 +57,53 @@ export function KanbanBoard({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
   )
 
-  // Sort statuses by known order, unknown statuses go at end alphabetically
-  const sortedStatuses = useMemo(() => {
-    const known = statuses.filter((s) => s in STATUS_ORDER).sort((a, b) => STATUS_ORDER[a]! - STATUS_ORDER[b]!)
-    const unknown = statuses.filter((s) => !(s in STATUS_ORDER)).sort()
-    return [...known, ...unknown]
-  }, [statuses])
+  // Build column list:
+  //   1. Start with canonical columns that appear in the data (or are standard)
+  //   2. Map 'done' and 'closed' both → DONE_COLUMN_ID (single Done column)
+  //   3. Add any unknown statuses at the end (sorted)
+  const columnIds = useMemo(() => {
+    const rawStatuses = new Set(statuses)
 
-  const issuesByStatus = useMemo(() => {
-    const map = new Map<string, Issue[]>()
-    for (const status of sortedStatuses) {
-      map.set(status, [])
-    }
-    for (const issue of issues) {
-      const col = map.get(issue.status)
-      if (col) col.push(issue)
-      else {
-        // Status not in known list — add dynamically
-        if (!map.has(issue.status)) map.set(issue.status, [])
-        map.get(issue.status)!.push(issue)
+    // Add statuses observed in issues too (in case meta is stale)
+    for (const issue of issues) rawStatuses.add(issue.status)
+
+    // Resolve each raw status to a column id
+    const resolved = new Set<string>()
+    for (const s of rawStatuses) {
+      if (DONE_STATUSES.has(s)) {
+        resolved.add(DONE_COLUMN_ID)
+      } else {
+        resolved.add(s)
       }
     }
-    // Sort each column by priority then by id
+
+    // Sort: canonical columns first (in order), then unknowns alphabetically
+    const canonicalSet = new Set(CANONICAL_COLUMNS)
+    const known = CANONICAL_COLUMNS.filter((c) => resolved.has(c))
+    const unknown = [...resolved].filter((c) => !canonicalSet.has(c)).sort()
+    return [...known, ...unknown]
+  }, [statuses, issues])
+
+  // Map column ids → issues, merging done+closed into Done column
+  const issuesByColumn = useMemo(() => {
+    const map = new Map<string, Issue[]>()
+    for (const col of columnIds) map.set(col, [])
+
+    for (const issue of issues) {
+      // Filter Done column by time
+      if (DONE_STATUSES.has(issue.status) && !isDoneVisible(issue, doneFilter)) continue
+
+      const colId = DONE_STATUSES.has(issue.status) ? DONE_COLUMN_ID : issue.status
+      if (!map.has(colId)) map.set(colId, [])
+      map.get(colId)!.push(issue)
+    }
+
+    // Sort each column by priority then id
     for (const [, col] of map) {
       col.sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id))
     }
     return map
-  }, [issues, sortedStatuses])
+  }, [issues, columnIds, doneFilter])
 
   const draggedIssue = draggedId ? issues.find((i) => i.id === draggedId) : null
 
@@ -79,13 +116,14 @@ export function KanbanBoard({
     const { active, over } = event
     if (!over) return
     const issueId = String(active.id)
-    // over.id is either a column id (status string) or an issue id
     const overId = String(over.id)
-    // Determine the target column
-    const targetStatus = sortedStatuses.includes(overId)
+    // Determine target column
+    const targetColumn = columnIds.includes(overId)
       ? overId
       : issues.find((i) => i.id === overId)?.status
-    if (!targetStatus) return
+    if (!targetColumn) return
+    // When dropping into Done column, use 'done' as the actual status written back
+    const targetStatus = targetColumn === DONE_COLUMN_ID ? 'done' : targetColumn
     const currentIssue = issues.find((i) => i.id === issueId)
     if (currentIssue && currentIssue.status !== targetStatus) {
       onMoveIssue(issueId, targetStatus)
@@ -100,6 +138,11 @@ export function KanbanBoard({
     )
   }
 
+  // Count of done issues hidden by filter
+  const totalDone = issues.filter((i) => DONE_STATUSES.has(i.status)).length
+  const visibleDone = issuesByColumn.get(DONE_COLUMN_ID)?.length ?? 0
+  const hiddenDoneCount = totalDone - visibleDone
+
   return (
     <DndContext
       sensors={sensors}
@@ -108,14 +151,18 @@ export function KanbanBoard({
       onDragEnd={handleDragEnd}
     >
       <div className="flex gap-4 h-full overflow-x-auto pb-4 px-4">
-        {[...issuesByStatus.entries()].map(([status, columnIssues]) => (
+        {[...issuesByColumn.entries()].map(([colId, columnIssues]) => (
           <KanbanColumn
-            key={status}
-            status={status}
+            key={colId}
+            status={colId}
             issues={columnIssues}
             selectedId={selectedId}
             onSelectIssue={onSelectIssue}
             isDragOver={false}
+            isDoneColumn={colId === DONE_COLUMN_ID}
+            doneFilter={doneFilter}
+            hiddenDoneCount={colId === DONE_COLUMN_ID ? hiddenDoneCount : 0}
+            onDoneFilterChange={onDoneFilterChange}
           />
         ))}
       </div>

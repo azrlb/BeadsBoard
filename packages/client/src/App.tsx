@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { KanbanBoard } from './components/board/KanbanBoard.js'
+import { KanbanBoard, type DoneFilter } from './components/board/KanbanBoard.js'
 import { FilterBar } from './components/filters/FilterBar.js'
 import { Header } from './components/layout/Header.js'
 import { ActivitySidebar } from './components/layout/ActivitySidebar.js'
@@ -28,6 +28,7 @@ export default function App() {
   })
 
   const [showActivity, setShowActivity] = useState(false)
+  const [doneFilter, setDoneFilter] = useState<DoneFilter>('7d')
   const selectedIssue = store.issues.find((i) => i.id === store.selectedIssueId) ?? null
 
   // On mount — detect current database from health check
@@ -132,6 +133,8 @@ export default function App() {
                   onSelectIssue={store.setSelectedIssueId}
                   onMoveIssue={(id, status) => void handleMoveIssue(id, status)}
                   loading={store.loading}
+                  doneFilter={doneFilter}
+                  onDoneFilterChange={setDoneFilter}
                 />
               </div>
             )}
