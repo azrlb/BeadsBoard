@@ -185,13 +185,17 @@ export async function getStatuses(): Promise<string[]> {
 
 export async function getLabels(): Promise<string[]> {
   const pool = getPool()
-  const [rows] = await pool.query<RowDataPacket[]>('SELECT DISTINCT labels FROM issues WHERE labels IS NOT NULL AND labels != ""')
-  const labelSet = new Set<string>()
-  for (const row of rows) {
-    const lblStr = row['labels'] as string
-    lblStr.split(',').map((l) => l.trim()).filter(Boolean).forEach((l) => labelSet.add(l))
+  try {
+    const [rows] = await pool.query<RowDataPacket[]>('SELECT DISTINCT labels FROM issues WHERE labels IS NOT NULL AND labels != ""')
+    const labelSet = new Set<string>()
+    for (const row of rows) {
+      const lblStr = row['labels'] as string
+      lblStr.split(',').map((l) => l.trim()).filter(Boolean).forEach((l) => labelSet.add(l))
+    }
+    return [...labelSet].sort()
+  } catch {
+    return []
   }
-  return [...labelSet].sort()
 }
 
 export async function getPrefixes(): Promise<string[]> {

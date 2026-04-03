@@ -81,6 +81,12 @@ router.patch(
       return
     }
     const issueId = String(req.params['id'] ?? '')
+    // Check existence before updating
+    const existing = await getIssue(issueId)
+    if (!existing) {
+      res.status(404).json({ success: false, error: `Issue ${issueId} not found` })
+      return
+    }
     await updateIssue(issueId, body.data)
     const updated = await getIssue(issueId)
     res.json({ success: true, data: updated })

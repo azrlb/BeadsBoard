@@ -9,7 +9,7 @@ import type {
 
 const BASE = '/api'
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function request<T>(path: string, options?: RequestInit & { signal?: AbortSignal }): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     headers: { 'Content-Type': 'application/json' },
     ...options,
@@ -28,6 +28,7 @@ export async function fetchIssues(params?: {
   label?: string
   search?: string
   prefix?: string
+  signal?: AbortSignal
 }): Promise<Issue[]> {
   const qs = new URLSearchParams()
   if (params?.status) qs.set('status', params.status)
@@ -36,7 +37,7 @@ export async function fetchIssues(params?: {
   if (params?.search) qs.set('search', params.search)
   if (params?.prefix) qs.set('prefix', params.prefix)
   const query = qs.toString() ? `?${qs.toString()}` : ''
-  return request<Issue[]>(`/issues${query}`)
+  return request<Issue[]>(`/issues${query}`, { signal: params?.signal })
 }
 
 export async function fetchIssue(id: string): Promise<Issue> {

@@ -20,6 +20,7 @@ export function useIssues({ filters, currentDatabase, actions }: UseIssuesOption
 
     actions.setLoading(true)
     actions.setError(null)
+    const signal = abortRef.current.signal
     try {
       const [issues, meta] = await Promise.all([
         fetchIssues({
@@ -28,6 +29,7 @@ export function useIssues({ filters, currentDatabase, actions }: UseIssuesOption
           label: filters.label,
           prefix: filters.prefix,
           status: filters.status,
+          signal,
         }),
         fetchIssueMeta(),
       ])

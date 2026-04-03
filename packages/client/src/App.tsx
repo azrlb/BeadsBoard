@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { KanbanBoard } from './components/board/KanbanBoard.js'
 import { FilterBar } from './components/filters/FilterBar.js'
 import { Header } from './components/layout/Header.js'
@@ -12,16 +12,19 @@ import type { Issue } from './types/index.js'
 
 export default function App() {
   const store = useAppStore()
+  // Memoize actions object — new object literal every render would cause infinite re-fetch loop
+  const stableActions = React.useMemo(() => ({
+    setIssues: store.setIssues,
+    setMeta: store.setMeta,
+    updateIssueLocal: store.updateIssueLocal,
+    setLoading: store.setLoading,
+    setError: store.setError,
+  }), [store.setIssues, store.setMeta, store.updateIssueLocal, store.setLoading, store.setError])
+
   const { loadIssues } = useIssues({
     filters: store.filters,
     currentDatabase: store.currentDatabase,
-    actions: {
-      setIssues: store.setIssues,
-      setMeta: store.setMeta,
-      updateIssueLocal: store.updateIssueLocal,
-      setLoading: store.setLoading,
-      setError: store.setError,
-    },
+    actions: stableActions,
   })
 
   const [showActivity, setShowActivity] = useState(false)

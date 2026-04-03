@@ -33,11 +33,13 @@ export function getCurrentDatabase(): string {
 }
 
 export async function initPool(config: DoltConfig): Promise<void> {
+  // End previous pool safely
   if (pool) {
-    await pool.end()
+    try { await pool.end() } catch { /* ignore close errors */ }
     pool = null
   }
-  pool = mysql.createPool({
+
+  const newPool = mysql.createPool({
     host: config.host,
     port: config.port,
     user: config.user,
@@ -49,11 +51,22 @@ export async function initPool(config: DoltConfig): Promise<void> {
     enableKeepAlive: true,
     keepAliveInitialDelay: 0,
   })
+
+  // Verify connection BEFORE committing module state
+  let conn
+  try {
+    conn = await newPool.getConnection()
+    await conn.ping()
+    conn.release()
+  } catch (err) {
+    // Ping failed — clean up the new pool and leave module state unchanged
+    try { await newPool.end() } catch { /* ignore */ }
+    throw err
+  }
+
+  // Connection verified — commit state
+  pool = newPool
   currentDb = config.database
-  // Verify connection
-  const conn = await pool.getConnection()
-  await conn.ping()
-  conn.release()
 }
 
 export async function switchDatabase(dbName: string): Promise<void> {

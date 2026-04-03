@@ -42,7 +42,8 @@ async function bootstrap() {
     const clientDist = path.join(process.cwd(), '../../dist/client')
     if (fs.existsSync(clientDist)) {
       app.use(express.static(clientDist))
-      app.get('*', (_req, res) => res.sendFile(path.join(clientDist, 'index.html')))
+      // Only serve index.html for non-API routes — prevents wildcard from shadowing API 404s
+      app.get(/^(?!\/api\/).*$/, (_req, res) => res.sendFile(path.join(clientDist, 'index.html')))
     }
   }
 
