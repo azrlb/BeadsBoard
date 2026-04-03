@@ -23,15 +23,20 @@ export function Header({ currentDatabase, onDatabaseSwitch }: HeaderProps) {
   }, [currentDatabase])
 
   async function loadData() {
-    try {
-      const [health, databases] = await Promise.all([
-        checkHealth(),
-        fetchDatabases(),
-      ])
-      setHealthStatus(health.db_connected ? 'ok' : 'degraded')
-      setDbData(databases)
-    } catch {
+    // Fetch health and databases independently so one failure doesn't block the other
+    const [healthResult, dbResult] = await Promise.allSettled([
+      checkHealth(),
+      fetchDatabases(),
+    ])
+
+    if (healthResult.status === 'fulfilled') {
+      setHealthStatus(healthResult.value.db_connected ? 'ok' : 'degraded')
+    } else {
       setHealthStatus('degraded')
+    }
+
+    if (dbResult.status === 'fulfilled') {
+      setDbData(dbResult.value)
     }
   }
 

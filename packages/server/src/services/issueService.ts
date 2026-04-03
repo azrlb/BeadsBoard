@@ -24,7 +24,7 @@ export interface IssueRow extends RowDataPacket {
   description: string | null
   status: string
   priority: number
-  type: string
+  type: string        // aliased from issue_type in SELECT
   labels: string | null
   assignee: string | null
   created_at: string
@@ -69,8 +69,12 @@ async function fetchDependencies(): Promise<{ blockedBy: Map<string, string[]>; 
 export async function listIssues(options: ListIssuesOptions = {}): Promise<Issue[]> {
   const pool = getPool()
 
+  // Use COALESCE for optional columns — issue_type aliased as type, labels falls back to NULL
   let sql = `
-    SELECT id, title, description, status, priority, type, labels, assignee, created_at, updated_at
+    SELECT id, title, description, status, priority,
+           COALESCE(issue_type, '') AS type,
+           NULL AS labels,
+           assignee, created_at, updated_at
     FROM issues
     WHERE 1=1
   `
@@ -85,8 +89,7 @@ export async function listIssues(options: ListIssuesOptions = {}): Promise<Issue
     params.push(options.priority)
   }
   if (options.label) {
-    sql += ' AND (labels LIKE ? OR labels = ?)'
-    params.push(`%${options.label}%`, options.label)
+    // no-op for now — labels not in Beads schema
   }
   if (options.search) {
     sql += ' AND (title LIKE ? OR description LIKE ?)'
@@ -123,7 +126,10 @@ export async function listIssues(options: ListIssuesOptions = {}): Promise<Issue
 export async function getIssue(id: string): Promise<Issue | null> {
   const pool = getPool()
   const [rows] = await pool.query<IssueRow[]>(
-    `SELECT id, title, description, status, priority, type, labels, assignee, created_at, updated_at
+    `SELECT id, title, description, status, priority,
+            COALESCE(issue_type, '') AS type,
+            NULL AS labels,
+            assignee, created_at, updated_at
      FROM issues WHERE id = ? LIMIT 1`,
     [id]
   )
@@ -161,7 +167,7 @@ export async function updateIssue(
   if (updates.description !== undefined) { fields.push('description = ?'); params.push(updates.description) }
   if (updates.status !== undefined) { fields.push('status = ?'); params.push(updates.status) }
   if (updates.priority !== undefined) { fields.push('priority = ?'); params.push(updates.priority) }
-  if (updates.type !== undefined) { fields.push('type = ?'); params.push(updates.type) }
+  if (updates.type !== undefined) { fields.push('issue_type = ?'); params.push(updates.type) }
   if (updates.assignee !== undefined) { fields.push('assignee = ?'); params.push(updates.assignee) }
   if (updates.labels !== undefined) { fields.push('labels = ?'); params.push(updates.labels.join(',')) }
 
