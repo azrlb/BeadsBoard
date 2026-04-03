@@ -29,15 +29,16 @@ interface KanbanBoardProps {
 
 export type DoneFilter = '24h' | '7d' | 'all'
 
-/** Returns true if the issue should be visible given the doneFilter */
+/** Returns true if the issue should be visible given the doneFilter.
+ *  Date.now() is called fresh each time — no stale closure risk. */
 function isDoneVisible(issue: Issue, filter: DoneFilter): boolean {
   if (!DONE_STATUSES.has(issue.status)) return true
   if (filter === 'all') return true
   const updatedAt = new Date(issue.updated_at).getTime()
   const now = Date.now()
   if (filter === '24h') return now - updatedAt <= 24 * 60 * 60 * 1000
-  if (filter === '7d') return now - updatedAt <= 7 * 24 * 60 * 60 * 1000
-  return true
+  // filter === '7d'
+  return now - updatedAt <= 7 * 24 * 60 * 60 * 1000
 }
 
 export function KanbanBoard({
@@ -117,12 +118,14 @@ export function KanbanBoard({
     if (!over) return
     const issueId = String(active.id)
     const overId = String(over.id)
-    // Determine target column
-    const targetColumn = columnIds.includes(overId)
+    // Determine target column — normalise raw status through DONE_STATUSES mapping
+    const rawTarget = columnIds.includes(overId)
       ? overId
       : issues.find((i) => i.id === overId)?.status
-    if (!targetColumn) return
-    // When dropping into Done column, use 'done' as the actual status written back
+    if (!rawTarget) return
+    // Normalise: any DONE_STATUS (done or closed) maps to DONE_COLUMN_ID
+    const targetColumn = DONE_STATUSES.has(rawTarget) ? DONE_COLUMN_ID : rawTarget
+    // Write canonical status back: dropping into Done column writes 'done'
     const targetStatus = targetColumn === DONE_COLUMN_ID ? 'done' : targetColumn
     const currentIssue = issues.find((i) => i.id === issueId)
     if (currentIssue && currentIssue.status !== targetStatus) {
