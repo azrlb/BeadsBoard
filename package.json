@@ -1,0 +1,23 @@
+{
+  "name": "beadsboard",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Standalone Kanban web UI for the Beads (bd) issue tracker with Dolt backend",
+  "workspaces": [
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w packages/server\" \"npm run dev -w packages/client\"",
+    "build": "npm run build -w packages/server && npm run build -w packages/client",
+    "start": "npm run start -w packages/server",
+    "test": "npm run test -w packages/server && npm run test -w packages/client",
+    "test:server": "npm run test -w packages/server",
+    "test:client": "npm run test -w packages/client",
+    "lint": "npm run lint -w packages/server && npm run lint -w packages/client",
+    "typecheck": "npm run typecheck -w packages/server && npm run typecheck -w packages/client"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
