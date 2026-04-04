@@ -96,7 +96,7 @@ export const STATUS_ORDER: Record<string, number> = {
 }
 
 // Canonical column set — what columns are rendered (not raw statuses)
-export const CANONICAL_COLUMNS = ['open', 'in-progress', 'done', 'deferred']
+export const CANONICAL_COLUMNS = ['open', 'in_progress', 'in-progress', 'done', 'deferred']
 
 export const STATUS_COLORS: Record<string, string> = {
   'open': 'bg-blue-900/40 border-blue-700',

@@ -91,6 +91,11 @@ export async function listDatabases(): Promise<string[]> {
     return rows
       .map((r) => r['Database'] as string)
       .filter((name) => !['information_schema', 'mysql', 'performance_schema', 'sys'].includes(name))
+      .filter((name) => {
+        const allowed = process.env.ALLOWED_DATABASES
+        if (!allowed) return true
+        return allowed.split(',').map((s) => s.trim()).includes(name)
+      })
   } finally {
     await tempPool.end()
   }
